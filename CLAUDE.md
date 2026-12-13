@@ -11,9 +11,10 @@
 > **Where things live:** [`docs/doc-index.md`](docs/doc-index.md) — the doc register (a doc not
 > listed there does not exist) · [`docs/user-stories.md`](docs/user-stories.md) — canonical
 > product spine · [`docs/architecture.md`](docs/architecture.md) — architecture map ·
-> [`docs/adr/`](docs/adr/README.md) — the decision records. Current status comes from
-> the live system, not a doc: `/health`, `GET /api/config/contracts`, and the
-> deploy history. (The README's dated Status section was retired 2026-08-20.)
+> [`docs/adr/`](docs/adr/README.md) — the decision records. Current status comes from a
+> running instance, not a doc: `/health` and `GET /api/config/contracts` on the stack you
+> start locally (§ Setup). There is no hosted instance to ask. (The README's dated Status
+> section was retired 2026-08-20.)
 
 ## Project
 
@@ -34,9 +35,15 @@ gated off every public surface behind `ROADMAP_SURFACES_ENABLED`
 copy. Spine (generate → rigor-gate → execute → monitor → explore) locked in
 [`docs/user-stories.md`](docs/user-stories.md).
 Repo [`aprin-labs/archimedes`](https://github.com/aprin-labs/archimedes) · Discord **Archimedes
-Arcadia** · live at [`archimedes-arc.com`](https://archimedes-arc.com/) (Arc testnet, chain
-`5042002` / `0x4cef52`; `.com` is the sole domain — the `.app` split caused the Circle
-passkey rpId bug and was decommissioned) · [Unlicense](docs/adr/unlicense-public-domain.md).
+Arcadia** · [Unlicense](docs/adr/unlicense-public-domain.md).
+**Local-first: Archimedes is software you run yourself**, with `docker compose up -d --build`
+on <http://localhost:8080> (§ Setup), against Arc testnet (chain `5042002` / `0x4cef52`).
+**Nothing is hosted.** The site at `archimedes-arc.com` was torn down on 2026-11-01, and
+since 2026-11-02 none of `archimedes-arc.com`, `www.archimedes-arc.com` or
+`docs.archimedes-arc.com` resolves (the earlier `.app` domain was decommissioned before
+that). The probe is recorded in
+[`docs/claims-ledger.md`](docs/claims-ledger.md). Don't link to the site, probe it, or write
+copy that sends a reader there.
 The build roadmap lives **privately** in the `docs` repo (`consolidated/ROADMAP.md`) —
 **Dan owns it**, ask him for access. Competitive landscape, pricing, and business model are
 **not in this repo** either — that material lives in the private docs repo by policy; this
@@ -59,8 +66,8 @@ Two corollaries an agent gets wrong by default:
   established**. Say "unestablished", not a number.
 - **Numbers come from the live source, not a doc.** Contract census: `GET
   /api/config/contracts`. Test count: `pytest --collect-only -q | tail -1`. Lint rules:
-  [`ruff.toml`](ruff.toml). Status: the live system (`/health`, the contract census),
-  not a doc — the README's dated Status section was retired 2026-08-20.
+  [`ruff.toml`](ruff.toml). Status: a running local instance (`/health`, the contract
+  census), not a doc — the README's dated Status section was retired 2026-08-20.
 
 ## Team
 
@@ -89,7 +96,7 @@ nominal lane.** Flag the cross-lane review need in the PR description instead.
 | On-chain integration layer (`backend/archimedes/chain/`, oracle runner) | Dan | Bogdan / Marten |
 | Frontend (React + Vite + viem, wallet UX, trade tab) | Marten (current) / Daniel R. | Dan |
 | Smart contracts (Arc, Foundry) | Dan | Bogdan (`mnemonik-dev`) / Marten |
-| Infra / ECS Fargate / CI/CD / docker-compose / AWS account | Dan | Daniel R. |
+| Infra / CI/CD / docker-compose / AWS account | Dan | Daniel R. |
 | Architecture + design decisions | Dan (lead) | full team |
 | Pitch deck + demo script + judging | Dan | Marten |
 
@@ -169,11 +176,15 @@ default. Ask the suite for the case count rather than trusting a doc: `pytest --
 --cov=archimedes --cov-report=term-missing`. The analytics-engine runs its own suite:
 `cd analytics-engine && uv run pytest`.
 
-**AWS:** prod is Dan's account (`037613907429` / `us-east-1`); ask **Dan** for a scoped IAM
-user (`SecurityAudit` + `ViewOnlyAccess`, MFA). **Credentials go over a secure channel —
-1Password / Bitwarden / Signal — never Discord, never email.** The web tier is Fargate:
-no host to SSH into (`aws ecs execute-command` for a task shell); SSM reaches only the
-residual EC2 box running the oracle / agent / kb runners.
+**AWS:** the hosted stack on Dan's account (`037613907429` / `us-east-1`) was torn down on
+2026-11-01. Both Terraform stacks (the app and the docs site) were destroyed and the GitHub
+OIDC deploy role was deleted, so there is no web tier, task or runner box to reach. The
+Terraform under `infra/` and `docs-site/infra/` is still in the tree but describes
+resources that no longer exist; applying it would rebuild the hosted stack, which is Dan's
+call. `company-site/infra/` (the aprin.ai site) is a separate root and was not part of the
+teardown. For account access, ask **Dan** for a scoped IAM user (`SecurityAudit` +
+`ViewOnlyAccess`, MFA). **Credentials go over a secure channel — 1Password / Bitwarden /
+Signal — never Discord, never email.**
 
 **Submodules** ([`docs/submodules.md`](docs/submodules.md) — also the canonical pointer for
 any Arc/Circle integration question, via `submodules/context-arc/`). Do this once per
@@ -186,21 +197,23 @@ git submodule update --init --recursive   # --recursive: Linus has a nested subm
 
 ## Stack — only the parts you would guess wrong
 
-Live picture: [`docs/architecture.md`](docs/architecture.md). Deployed contract census: `GET
+Architecture map: [`docs/architecture.md`](docs/architecture.md) (its production columns
+describe the hosted stack torn down on 2026-11-01). Deployed contract census: `GET
 /api/config/contracts`. Four deltas a reasonable guess gets wrong:
 
 - **Backtesting is [backtrader](https://github.com/mementum/backtrader), not vectorbt.** Archived `design.md` § 6 says "vectorbt / custom numpy engine" — superseded per [ADR](docs/adr/backtrader-backtest-engine.md). vectorbt is a v2 problem, only if parameter-sweep speed becomes a constraint.
 - **`StrategyRegistry` and `AssetRegistry` both exist and both are live.** `ecosystem-design-spec.md` describes the former as *replaced by* the latter; they coexist and serve different lookups. The spec-vs-state delta is intentional — don't "fix" it by deleting one.
 - **Contract ABIs are cached in [`contracts/abis/`](contracts/abis/)** for backend + UI. Read from there; don't re-derive from Foundry output at runtime.
-- **Frontend is React 19 + Vite 8 + UnoCSS + viem** — not Next.js, not Tailwind. LLM is **`bedrock_converse` / `amazon.nova-micro-v1:0`** (BYOK + local-Ollama paths preserved); `response.model` is the provenance of record across the GLM→Bedrock migration. Datastore **Aurora PostgreSQL 18.3** + ElastiCache Redis; deploy **ECS Fargate** behind ALB/WAF ([ADR](docs/adr/ec2-to-ecs-fargate-cutover.md)).
+- **Frontend is React 19 + Vite 8 + UnoCSS + viem** — not Next.js, not Tailwind. LLM is **`bedrock_converse` / `amazon.nova-micro-v1:0`** (BYOK + local-Ollama paths preserved); `response.model` is the provenance of record across the GLM→Bedrock migration. Datastore is **PostgreSQL 18** + **Redis 7**, as containers in [`docker-compose.yml`](docker-compose.yml). The Aurora + ElastiCache + ECS Fargate stack behind ALB/WAF ([ADR](docs/adr/ec2-to-ecs-fargate-cutover.md)) was the hosted deployment and is gone.
 
 ## Engineering conventions
 
-### Branch model (build-on-deploy, main-only)
+### Branch model (main-only)
 
-- **`main` is the only long-lived branch, and it is the deploy branch.** Every merge to
-  `main` builds and deploys to the live Fargate stack. No `develop`/integration branch — it
-  drifted unused and was retired ([ADR](docs/adr/build-on-deploy-main-only.md)).
+- **`main` is the only long-lived branch.** Until the hosted stack was torn down
+  (2026-11-01) every merge to `main` also deployed it; nothing deploys from `main` now. No
+  `develop`/integration branch — it drifted unused and was retired
+  ([ADR](docs/adr/build-on-deploy-main-only.md)).
 - **`main` moves continuously.** Dan and teammates drive the build through parallel Claude
   Code sessions and merge on their own authority, so `main` can take dozens of commits in a
   day. Branch late, rebase right before merging, merge in a tight window. Don't wait for
@@ -242,8 +255,8 @@ blocks and what does not**:
 | `contracts-test.yml` | no | `forge build` + `forge test`. **Path-filtered to `contracts/**`, so it must not be made a required check** until an always-runs fallback job reports the same check name — see the boxed comment in `scripts/setup-branch-protection.sh`. |
 | `docs-gate.yml` | no | Link resolution and index completeness across `docs/` and root markdown; staleness reported but never blocking. **Path-filtered — same constraint as `contracts-test.yml`, and the same warning is boxed at the top of the workflow.** Run it locally with `make docs-check`. |
 | `infra-gate.yml` | no | `terraform fmt -check -recursive` + `init -backend=false` + `validate`, as a matrix over the three Terraform roots (`infra/`, `company-site/infra/`, `docs-site/infra/`). No credentials, no `plan`, never reads S3 state. **Path-filtered — same constraint as `contracts-test.yml`/`docs-gate.yml`, same boxed warning at the top of the workflow.** Note that quality-gate's "Infra — user-data size guard" row is a byte-count on `infra/user-data.sh` and parses no `.tf` file; this is the row that does. |
-| `deploy.yml` · `release-tag.yml` | n/a | Build → ECR → roll Fargate (superseded runs auto-cancel); semver tag per merged PR. |
-| `deploy-runners.yml` | n/a | `workflow_dispatch` only — the `push` trigger is deliberately commented out. Oracle + agent EC2 and the KB scheduled Fargate task. |
+| `release-tag.yml` | n/a | Still active: semver tag per merged PR. |
+| `deploy.yml` · `deploy-runners.yml` · `docs-site.yml` · `terraform-drift.yml` | n/a | **Disabled** in the repo's Actions settings since 2026-11-01, and the AWS resources they target are gone. `deploy.yml` and `deploy-runners.yml` are also gated on the repo variables `DEPLOY_ENABLED` / `RUNNER_DEPLOY_ENABLED`, both `false`. Nothing deploys on merge, and since `deploy.yml` was the only workflow that built the compose images, CI no longer builds them either. |
 
 **Release tags — two surprises.** (1) Bump markers are read from the PR title with an
 **end-of-title anchor**: `!version-release` → major, `!minor` → minor, anything else →
@@ -345,15 +358,18 @@ triage Dependabot promptly. Three rules:
 - **Keep `environment.yml` (local dev) and `backend/requirements.txt` (Docker / CI) aligned.** Drift is the most common source of "works on my machine" + "breaks in CI" — the `slowapi`/`redis` misalignment caused 62 `user_routes` test errors locally on 2026-05-24. Since #1522 the shared floors have **one home, [`backend/requirements-base.txt`](backend/requirements-base.txt)**, which both files pull in with `-r`: a new pip dep needed by backend runtime code goes there **once**, not in two places. Only `torch` / `sentence-transformers` are still written down twice (`environment.yml` cannot include the file carrying the CPU-wheel `--extra-index-url` without losing MPS on Apple Silicon), and [`backend/tests/test_env_requirements_alignment.py`](backend/tests/test_env_requirements_alignment.py) fails the build both on drift between those two and on any *new* duplicate.
 - **No new dep without a sentence on what it does and why**, as a comment in the requirements/env file. "added by tooling" is not a sentence. Frontend: always `npm ci`, never `npm install` — `npm ci` verifies `package-lock.json` integrity and won't mutate the lockfile.
 
-### Smoke-test before deploy; don't connect important wallets
+### Smoke-test locally; don't connect important wallets
 
-Don't push to shared infrastructure without smoke-testing locally first; contract changes
-go against Arc testnet first. Use a fresh dev wallet, never one with real assets, and never
+Smoke-test on your own local stack (`docker compose up -d --build`) before you open the PR.
+Nothing in CI builds or boots the compose stack now (see the CI table), so that local run is
+the only check that it still builds and serves. Contract changes go against Arc testnet
+first. Use a fresh dev wallet, never one with real assets, and never
 paste private keys in this repo — `.env.example` is the template, `.env` is gitignored.
 
 ### Security ships with the product, not after
 
-Every visitor to the live site gets the **same** security posture. For a Claude session:
+Everyone who runs Archimedes from this repo gets the **same** security posture: what the
+code and the `.env.example` defaults ship is what a self-run instance has. For a Claude session:
 **don't propose deferring security work** for cost or scope reasons, and **don't accept "we
 don't have real users yet"** as justification for skipping a security fix. Surface
 cost-vs-security tension and lean toward keeping security live; the human calls it (Dan's
@@ -422,7 +438,7 @@ Non-negotiable, and load-bearing because the judges read this repo like operator
 - **Never force-push `main`.** Ever. (Force-pushing your own unmerged feature
   branch is fine.)
 - Humans: branch + PR → merge to `main`. One logical change per PR; atomic commits.
-  The agentic system integrates on `main` directly (build-on-deploy) — that's the
+  The agentic system integrates on `main` directly — that's the
   accepted reality, not a violation; the rule that matters is no force-push + no
   secrets, not "never touch `main`."
 - `main` moves continuously — rebase onto it right before merge and merge fast.
@@ -488,7 +504,7 @@ Operational fixes inside an already-approved architecture are fine to proxy.
 - **Rigor gate** — [unified gate](docs/adr/rigor-gate-unification.md) · [`num_trials` self-containment](docs/adr/num-trials-self-containment.md) · [backtrader](docs/adr/backtrader-backtest-engine.md) · [selection-bias spec](docs/specs/selection-bias-corrections-spec.md)
 - **Generation** — [debate society is the sole pipeline](docs/adr/debate-society-sole-generation-pipeline.md) (supersedes fusion/architect routing) · [K=1 + external rigor gate](docs/adr/k1-generation-external-rigor-gate.md) · [Bedrock](docs/adr/glm-to-bedrock-llm-migration.md)
 - **Provenance** — [passport](docs/specs/strategy-passport-spec.md) · [commit-reveal](docs/specs/commit-reveal-trace-spec.md) · [Xia protocols](docs/specs/xia-2026-protocols.md) · [IPFS pinning is not live](docs/adr/ipfs-pinning-not-live.md)
-- **Infra** — [Fargate cutover](docs/adr/ec2-to-ecs-fargate-cutover.md) · [Aurora + Alembic](docs/adr/aurora-postgres-alembic-datastore.md) · [build-on-deploy](docs/adr/build-on-deploy-main-only.md) · [AWS account migration](docs/adr/aws-account-migration.md)
+- **Infra** — [Fargate cutover](docs/adr/ec2-to-ecs-fargate-cutover.md) · [Aurora + Alembic](docs/adr/aurora-postgres-alembic-datastore.md) · [build-on-deploy](docs/adr/build-on-deploy-main-only.md) · [AWS account migration](docs/adr/aws-account-migration.md). These describe the hosted stack torn down on 2026-11-01 (only the Alembic half of the datastore ADR still applies; compose runs the migrations), and no superseding ADR exists yet. Read them as the record of that stack, not as how `main` behaves today: nothing deploys on merge.
 - **Interfaces, principles, risks** — [frozen interfaces](docs/specs/component-interfaces-spec.md) · [principles](docs/architectural-principles.md) · [risk matrix](docs/architecture.md)
 
 ### Fail-soft is correct for optional configuration and wrong for anything a claim depends on
